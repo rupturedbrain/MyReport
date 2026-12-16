@@ -1,0 +1,16 @@
+#+TITLE: Weekly sync
+#+DATE: [2026-12-16 Wed]
+#+FILETAGS: :meeting:alpha:
+#+DESCRIPTION: SAMPLE. Reviewed sweep results and the temperature term.
+#+OPTIONS: toc:t num:nil
+#+DRAFT: nil
+
+* Progress since last time
+See [[file:../progress/2026-12-16-temperature-term.org][Temperature term added]] for [[file:../projects/alpha.org][Project Alpha]].
+* Discussion
+Thermocouple placement may explain the residual drift.
+* Action items
+** TODO Re-seat thermocouples                                          :alice:
+DEADLINE: <2026-12-23 Wed>
+* Next meeting
+2026-12-23

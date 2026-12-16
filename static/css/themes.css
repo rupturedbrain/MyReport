@@ -1,0 +1,22 @@
+/* All colours live here as CSS variables; switch with data-theme on <html>. */
+:root, [data-theme="light"] {
+  --bg: #ffffff; --fg: #1c1c1e; --muted: #5f6368;
+  --accent: #1a5fb4; --border: #d9dce1; --code-bg: #f4f5f7;
+  --nav-bg: #f7f8fa; --chip-bg: #eef1f5; --mark-bg: #fff3b0; --focus: #1a5fb4;
+  --c-keyword: #8e2f9c; --c-comment: #6a6f77; --c-string: #1f7a3a;
+  --c-function: #1a5fb4; --c-type: #a04a00; --c-const: #0b6e7a; --c-warn: #b3261e;
+}
+[data-theme="dark"] {
+  --bg: #121417; --fg: #e6e8eb; --muted: #9aa0a6;
+  --accent: #78aeed; --border: #2c3036; --code-bg: #1b1e23;
+  --nav-bg: #1a1d21; --chip-bg: #242830; --mark-bg: #5c4b00; --focus: #78aeed;
+  --c-keyword: #d79cf0; --c-comment: #8b919a; --c-string: #8bd49c;
+  --c-function: #78aeed; --c-type: #f0a868; --c-const: #6fd0dc; --c-warn: #ff8a80;
+}
+[data-theme="sepia"] {
+  --bg: #f4ecd8; --fg: #433422; --muted: #6e5f4a;
+  --accent: #8a4b08; --border: #d8c9a8; --code-bg: #ebe0c6;
+  --nav-bg: #ece2c8; --chip-bg: #e6d9b8; --mark-bg: #f2d675; --focus: #8a4b08;
+  --c-keyword: #7a3d8f; --c-comment: #75664f; --c-string: #3d6b20;
+  --c-function: #1f5a8a; --c-type: #8a4b08; --c-const: #1c6a6a; --c-warn: #a3281e;
+}

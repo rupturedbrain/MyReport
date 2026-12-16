@@ -1,0 +1,15 @@
+/* Map htmlize / Org export classes onto theme variables. */
+pre, code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: .88rem; }
+pre { background: var(--code-bg); border: 1px solid var(--border); border-radius: 6px; padding: .7rem .9rem; overflow-x: auto; position: relative; }
+code { background: var(--code-bg); border-radius: 3px; padding: 0 .25em; }
+pre code { background: none; padding: 0; }
+pre.src::before { content: attr(class); display: none; }
+.org-keyword, .org-builtin, .org-preprocessor, .org-css-selector { color: var(--c-keyword); }
+.org-comment, .org-comment-delimiter, .org-doc { color: var(--c-comment); font-style: italic; }
+.org-string { color: var(--c-string); }
+.org-function-name, .org-function { color: var(--c-function); }
+.org-type, .org-class { color: var(--c-type); }
+.org-variable-name, .org-constant, .org-reference { color: var(--c-const); }
+.org-warning { color: var(--c-warn); font-weight: bold; }
+.org-rainbow-delimiters-depth-1, .org-rainbow-delimiters-depth-2 { color: var(--fg); }
+.org-ledger-font-xact-highlight-face { background: none; }

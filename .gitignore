@@ -1,0 +1,6 @@
+public/
+.build/
+.org-timestamps/
+*~
+__pycache__/
+.elpa/

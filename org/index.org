@@ -1,0 +1,9 @@
+#+TITLE: Progress Blog
+#+DESCRIPTION: Home
+#+OPTIONS: toc:nil num:nil
+
+Welcome. This site tracks project progress for meetings. Browse
+[[file:projects/index.org][Projects]], [[file:progress/index.org][Progress]] reports and
+[[file:meetings/index.org][Meetings]], or use [[file:search.org][Search]].
+
+/The pages in this site are samples; delete them from =org/= when you start for real./

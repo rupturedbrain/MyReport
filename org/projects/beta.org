@@ -1,0 +1,15 @@
+#+TITLE: Project Beta: Report Tooling
+#+DATE: [2026-11-02 Mon]
+#+FILETAGS: :beta:software:
+#+DESCRIPTION: SAMPLE. Tooling to produce the progress blog itself.
+#+OPTIONS: toc:t num:nil
+#+DRAFT: nil
+
+* Goal
+A zero-dependency Org-mode blog for meeting reports.
+* Status
+:PROPERTIES:
+:STATUS:   planned
+:END:
+* Notes
+Related: [[file:../progress/2026-12-09-tooling-setup.org][Tooling setup report]].

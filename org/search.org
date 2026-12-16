@@ -1,0 +1,9 @@
+#+TITLE: Search
+#+OPTIONS: toc:nil num:nil
+#+HTML_HEAD_EXTRA: <script src="{{ROOT}}static/js/search.js" defer></script>
+
+#+begin_export html
+<div id="search-app" data-index="search-index.json">
+  <noscript>Search needs JavaScript.</noscript>
+</div>
+#+end_export

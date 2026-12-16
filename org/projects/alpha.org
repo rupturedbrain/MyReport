@@ -1,0 +1,32 @@
+#+TITLE: Project Alpha: Sensor Calibration
+#+DATE: [2026-10-05 Mon]
+#+FILETAGS: :alpha:hardware:
+#+DESCRIPTION: SAMPLE. Calibrating the lab sensor array against a reference.
+#+OPTIONS: toc:t num:nil
+#+DRAFT: nil
+
+/Sample page: delete freely./
+
+* Goal
+Bring the sensor array to under 1% error against the reference instrument.
+* Status
+:PROPERTIES:
+:STATUS:   active
+:END:
+Currently in the calibration-sweep phase.
+* Timeline
+| Milestone        | Target     | State |
+|------------------+------------+-------|
+| Rig assembled    | 2026-10-20 | done  |
+| First sweep      | 2026-11-30 | done  |
+| Error < 1%       | 2027-01-31 | open  |
+* Links to related progress/meetings
+- [[file:../progress/2026-11-30-first-sweep.org][First sweep report]]
+- [[file:../meetings/2026-12-16-weekly-sync.org][Weekly sync, 16 Dec]]
+* Notes
+Fit function used so far:
+#+begin_src python
+def calibrate(raw, gain, offset):
+    """Linear correction of a raw reading."""
+    return gain * raw + offset  # TODO: temperature term
+#+end_src

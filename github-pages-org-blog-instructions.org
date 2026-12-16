@@ -1,0 +1,266 @@
+#+TITLE: Build an Org-mode Progress Blog on GitHub Pages (Agent Instructions)
+#+AUTHOR: (owner)
+#+STARTUP: overview
+#+OPTIONS: toc:2 num:nil
+
+* 0. How to use this file
+Give this file to the Claude Code agent with a prompt like:
+
+#+begin_quote
+Read =github-pages-org-blog-instructions.org= and implement it in this repo.
+Follow section 12 (Milestones) in order, commit after each milestone, and verify
+against section 13 (Acceptance criteria) before saying you are done.
+Ask me before creating the GitHub remote or pushing.
+#+end_quote
+
+Placeholders: =<user>= = GitHub username, =<repo>= = repository name.
+The site URL will be =https://<user>.github.io/<repo>/= (or =https://<user>.github.io/= if the repo is named =<user>.github.io=).
+
+* 1. Goal
+A static blog used to report progress in meetings.
+
+- Content is written *only* as Emacs Org-mode files; HTML is generated from them.
+- Top navigation with main pages: *Home, Projects, Progress, Meetings, Search*.
+- Each of Projects / Progress / Meetings is a section containing many pages (one Org file = one page) and an auto-generated index listing them.
+- The reader can *switch theme* (at least light / dark / one more), choice persisted.
+- The *Search* page filters *all* content (title, tags, section, date, full text) instantly in the browser.
+- Deployed to GitHub Pages automatically on every push to =main=.
+
+* 2. Decisions (use these defaults; deviate only if blocked, and say why)
+
+| Topic            | Decision                                                                                               |
+|------------------+--------------------------------------------------------------------------------------------------------|
+| Generator        | Emacs in batch mode + =ox-publish= (no Jekyll/Hugo/Node build)                                           |
+| Frontend         | Plain HTML + CSS + vanilla JS. No framework, no bundler                                                |
+| External assets  | *No CDN at runtime.* Vendor any library into =static/js/vendor/=                                           |
+| Search           | Client-side; JSON index generated at build time; small vendored fuzzy lib (e.g. Fuse.js) or own scorer |
+| Themes           | CSS custom properties switched via =data-theme= on =<html>=                                                |
+| Syntax colouring | =htmlize= with =org-html-htmlize-output-type= =css= (themeable) or vendored highlight.js                     |
+| Hosting          | GitHub Pages, source = *GitHub Actions* (not branch deploy)                                              |
+| Emacs in CI      | Emacs 29+ (e.g. =purcell/setup-emacs=)                                                                   |
+| Generated output | =public/= is *not* committed (in =.gitignore=)                                                               |
+
+* 3. Repository layout
+
+#+begin_example
+.
+├── org/                      # SOURCE OF TRUTH (all content)
+│   ├── index.org             # Home (hand-written intro; latest posts injected by build)
+│   ├── projects/
+│   │   └── <slug>.org
+│   ├── progress/
+│   │   └── 2026-12-16-<slug>.org
+│   ├── meetings/
+│   │   └── 2026-12-16-<slug>.org
+│   ├── search.org            # Thin page; JS does the work
+│   └── images/               # shared images
+├── static/
+│   ├── css/  base.css  themes.css  org-code.css
+│   ├── js/   theme.js  search.js  vendor/
+│   └── favicon.svg
+├── templates/                # Org skeletons for new pages
+│   ├── project.org  progress.org  meeting.org
+├── build/
+│   ├── publish.el            # ox-publish config + nav/preamble/postamble
+│   └── make_index.py         # builds public/search-index.json (Python 3 stdlib only)
+├── .github/workflows/deploy.yml
+├── Makefile                  # build / serve / new / clean
+├── README.org                # how to write + publish a post
+└── .gitignore                # public/, .org-timestamps/, *~
+#+end_example
+
+* 4. Content model (Org conventions)
+Every page starts with these keywords:
+#+begin_src org
+#+TITLE: Short descriptive title
+#+DATE: [2026-12-16 Wed]
+#+FILETAGS: :projectA:experiment:
+#+DESCRIPTION: One-sentence summary shown in lists and search results
+#+OPTIONS: toc:t num:nil
+#+DRAFT: nil
+#+end_src
+- =#+DRAFT: t= pages must be *excluded* from HTML, sitemap and search index.
+- The section is derived from the directory (=projects=, =progress=, =meetings=).
+- Pages may use normal Org features: headings, tables, src blocks, images, links, footnotes, LaTeX fragments (optional), =TODO= items.
+- Internal links use Org =file:= links (e.g. =[[file:../projects/foo.org][Foo]]=) and must resolve to the generated =.html=.
+- Images live next to the page or in =org/images/= and are copied to the output keeping relative paths.
+
+** Templates to create in =templates/=
+- *meeting.org*: Date, Attendees, Agenda, Progress since last time, Discussion, Decisions, Action items (as =TODO= with owner/due date), Next meeting.
+- *progress.org*: Period, Summary (3 bullets), Done, Blockers, Next steps, Figures/Results.
+- *project.org*: Goal, Status (=:STATUS:= property: planned/active/paused/done), Team, Timeline, Links to related progress/meetings, Notes.
+
+* 5. Site structure and navigation
+- Top bar on *every* page: site title (links Home) | Projects | Progress | Meetings | Search | *theme toggle button*.
+- Highlight the current section in the nav.
+- Responsive: nav collapses/wraps cleanly on phone widths.
+- Section index pages (=/projects/=, =/progress/=, =/meetings/=): auto-generated list, *newest first*, showing title (link), date, tags, description. Use =org-publish= sitemap options (=:auto-sitemap t=, =:sitemap-sort-files anti-chronologically=, custom =:sitemap-format-entry=) or an equivalent generation step. Generated sitemap source files must be git-ignored or written outside =org/=.
+- Home: intro text from =org/index.org= plus "Latest updates" (5 most recent across all sections).
+- Page footer: "Built <date>" and link back to top.
+- *Relative links:* the site may be served under =/<repo>/=. Never hard-code a leading =/=. Compute the relative path to the site root per page (depth-dependent) in the preamble function, and use it for CSS, JS, nav links and search index URL. Alternatively define one =SITE_BASE= variable used everywhere — but test it (see 13).
+
+* 6. Build pipeline (=build/publish.el=)
+Requirements:
+- Run as =emacs --batch -Q -l build/publish.el -f org-publish-all=.
+- Install/require =htmlize= (from MELPA) inside the script if missing, non-interactively.
+- Disable timestamp caching in CI (force rebuild): =(setq org-publish-use-timestamps-flag nil)= (keep caching optional for local use).
+- Define projects: one per section + static copy + a combined =site= component.
+- Key export options: =:html-doctype "html5"=, =:html-html5-fancy t=, =:section-numbers nil=, =:with-toc t=, =:html-validation-link nil=, =:html-head-include-default-style nil=, =:html-head-include-scripts nil=, =:html-head= (links =base.css=, =themes.css=, =org-code.css=, favicon), =:html-preamble= (a *function* returning the nav HTML with correct relative root), =:html-postamble=.
+- Inline a tiny script in =<head>= that sets =data-theme= from =localStorage= *before first paint* (avoid flash of wrong theme), then load =theme.js= with =defer=.
+- Skeleton:
+#+begin_src emacs-lisp
+(require 'ox-publish)
+(setq org-publish-project-alist
+      `(("pages"
+         :base-directory "org"
+         :base-extension "org"
+         :recursive t
+         :publishing-directory "public"
+         :publishing-function org-html-publish-to-html
+         :exclude "DRAFT-.*\\|templates/"   ; plus a check for #+DRAFT: t
+         :html-doctype "html5"
+         :html-html5-fancy t
+         :section-numbers nil
+         :with-toc t
+         :html-validation-link nil
+         :html-head-include-default-style nil
+         :html-head-include-scripts nil
+         :html-preamble my/site-preamble     ; function (info) -> string
+         :html-postamble my/site-postamble
+         :auto-sitemap t
+         :sitemap-filename "index.org"       ; per-section index; keep it git-ignored
+         :sitemap-sort-files anti-chronologically)
+        ("assets"
+         :base-directory "org"
+         :base-extension "png\\|jpg\\|jpeg\\|gif\\|svg\\|webp\\|pdf"
+         :recursive t
+         :publishing-directory "public"
+         :publishing-function org-publish-attachment)
+        ("static"
+         :base-directory "static"
+         :base-extension "css\\|js\\|svg\\|ico\\|json"
+         :recursive t
+         :publishing-directory "public/static"
+         :publishing-function org-publish-attachment)
+        ("site" :components ("pages" "assets" "static"))))
+#+end_src
+This skeleton is a starting point: the agent must make per-section sitemaps work (one project per section, or equivalent) and verify the output.
+- After =org-publish-all=, run =python3 build/make_index.py= (the Makefile and CI do both).
+- Also create an empty =public/.nojekyll=.
+
+* 7. Theme switching
+Requirements:
+- At least 3 themes: =light=, =dark=, and one extra (e.g. =sepia= or =solarized=). Default = the OS preference (=prefers-color-scheme=) on first visit, then the saved choice.
+- The toggle in the nav cycles themes (or opens a small menu); it has an accessible label and shows the current theme.
+- Persist in =localStorage= under one key (e.g. =theme=) wrapped in try/catch.
+- Colours *only* via CSS variables, including code blocks, tables, links, nav, search UI, focus rings. WCAG AA contrast for body text.
+- Skeleton for =static/css/themes.css=:
+#+begin_src css
+:root, [data-theme="light"] {
+  --bg: #ffffff; --fg: #1c1c1e; --muted: #5f6368;
+  --accent: #1a5fb4; --border: #d9dce1; --code-bg: #f4f5f7;
+}
+[data-theme="dark"] {
+  --bg: #121417; --fg: #e6e8eb; --muted: #9aa0a6;
+  --accent: #78aeed; --border: #2c3036; --code-bg: #1b1e23;
+}
+[data-theme="sepia"] {
+  --bg: #f4ecd8; --fg: #433422; --muted: #7a6a55;
+  --accent: #8a4b08; --border: #d8c9a8; --code-bg: #ebe0c6;
+}
+#+end_src
+- Skeleton for =static/js/theme.js= behaviour: read saved theme -> apply =document.documentElement.dataset.theme= -> on click cycle =light -> dark -> sepia= -> save. Respect =prefers-reduced-motion= (no animated transitions then).
+- =org-code.css= maps =htmlize= classes (=.org-keyword=, =.org-comment=, =.org-string=, =.org-function-name=, =.org-type=, …) to theme variables so code colours follow the theme.
+
+* 8. Search
+** 8.1 Index (=build/make_index.py=, Python 3 stdlib only)
+- Walk =org/**/*.org=, skip drafts and generated index files.
+- For each page emit a record, write =public/search-index.json=:
+#+begin_src json
+{ "title": "Weekly sync", "url": "meetings/2026-12-16-weekly-sync.html",
+  "section": "meetings", "date": "2026-12-16",
+  "tags": ["projectA", "experiment"],
+  "description": "…", "body": "plain text of the page, Org markup stripped" }
+#+end_src
+- =url= is relative to the site root (no leading slash). Strip Org syntax (keywords, property drawers, =#+begin/#+end= markers, link markup → keep link text).
+- Keep the file small: cap =body= per page if needed (e.g. 20k chars) and minify JSON.
+** 8.2 Search page (=org/search.org= + =static/js/search.js=)
+- Single search box, auto-focused, debounced (~150 ms), works without pressing Enter.
+- Filters: section chips (All/Projects/Progress/Meetings), tag chips (multi-select, generated from the index), date range or year/month select, sort (relevance / newest).
+- Full-text, case-insensitive, fuzzy-tolerant ranking (title > tags > description > body). Show title, section badge, date, tags, and a *snippet with the match highlighted* (escape HTML!).
+- URL state: =search.html?q=text&section=meetings&tag=projectA= so results are shareable and the back button works.
+- Empty query shows all pages newest first. Show result count and a friendly "no results" message.
+- Load =search-index.json= once (lazy, on the Search page only) using a path relative to the site root.
+- Keyboard accessible; =aria-live= region announces result count.
+
+* 9. GitHub Actions (=.github/workflows/deploy.yml=)
+#+begin_src yaml
+name: Deploy site
+on:
+  push: { branches: [main] }
+  workflow_dispatch:
+permissions: { contents: read, pages: write, id-token: write }
+concurrency: { group: pages, cancel-in-progress: true }
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: purcell/setup-emacs@master
+        with: { version: '29.4' }
+      - run: make build
+      - uses: actions/upload-pages-artifact@v3
+        with: { path: public }
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment: { name: github-pages, url: '${{ steps.d.outputs.page_url }}' }
+    steps:
+      - id: d
+        uses: actions/deploy-pages@v4
+#+end_src
+- Check the current major versions of these actions before pinning.
+- Enable Pages with source "GitHub Actions": Settings → Pages, or =gh api -X POST repos/<user>/<repo>/pages -f build_type=workflow= (ask the user before running).
+
+* 10. Local workflow (=Makefile=)
+| Target                         | Action                                                        |
+|--------------------------------+---------------------------------------------------------------|
+| =make build=                   | clean-rebuild: =emacs --batch …= then =make_index.py=, =.nojekyll= |
+| =make serve=                   | =python3 -m http.server -d public 8000=                       |
+| =make new SECTION=meetings TITLE="Weekly sync"= | create =org/meetings/YYYY-MM-DD-weekly-sync.org= from the template |
+| =make clean=                   | remove =public/= and timestamp cache                          |
+| =make check=                   | link check + validations from section 13                      |
+
+* 11. Sample content (so the site is not empty)
+Create realistic demo pages (clearly marked as samples the user can delete):
+- 2 projects, 3 progress reports, 3 meetings; with a mix of tags, one table, one code block, one image, and cross-links between a meeting, a progress report, and a project.
+- 1 page with =#+DRAFT: t= to prove exclusion works.
+
+* 12. Milestones (commit after each)
+- [ ] M1: Repo skeleton, =.gitignore=, =Makefile=, templates, README.org.
+- [ ] M2: =publish.el= builds all sections to =public/= with nav + section indexes + Home.
+- [ ] M3: Theme system (3 themes, persistence, no flash, code blocks themed).
+- [ ] M4: Search index script + Search page with filters and URL state.
+- [ ] M5: Sample content, relative-link handling verified under a sub-path.
+- [ ] M6: GitHub Actions workflow; (after asking the user) create remote, push, enable Pages, confirm the live URL.
+- [ ] M7: README.org final: how to add/edit/publish a post, add a theme, add a section.
+
+* 13. Acceptance criteria (verify, don't assume)
+- [ ] =make build= succeeds from a clean clone with only Emacs + Python 3 installed (+ network for =htmlize=/MELPA).
+- [ ] Nav appears on every generated page; current section highlighted; all nav links work.
+- [ ] Each section index lists all its non-draft pages, newest first.
+- [ ] Draft page appears nowhere (HTML, indexes, search).
+- [ ] Theme toggle works on every page; choice survives reload and navigation; no flash of wrong theme; code blocks and search UI follow the theme.
+- [ ] Search: typing filters instantly; section/tag/date filters combine; snippets highlight matches; URL params restore state; works for a term that only appears in a page body.
+- [ ] *Sub-path test:* serve =public/= under a prefix (e.g. copy to =/tmp/x/<repo>/= and serve =/tmp/x=) and confirm CSS, JS, images, nav links and search all work at =http://localhost:8000/<repo>/=.
+- [ ] No request to any third-party domain (check the HTML and JS for absolute http URLs).
+- [ ] Lighthouse/axe quick check: no critical accessibility errors; text contrast OK in all themes.
+- [ ] Live Pages URL loads and matches the local build after a push (only after the user approved pushing).
+
+* 14. Guardrails for the agent
+- Org files are the source of truth; never hand-edit generated HTML in =public/=.
+- Do not commit =public/=, timestamp caches, tokens or credentials.
+- Ask the user before: creating the GitHub repo, pushing, enabling Pages, or installing global software.
+- Prefer small, readable scripts; comment non-obvious Emacs Lisp.
+- If a requirement here conflicts with what the tools can do, pick the closest working option, document it in README.org, and tell the user in the final summary.
+- Final message to the user: what was built, how to add a new post (one command), the live URL (if deployed), and any deviations.

@@ -1,0 +1,14 @@
+#+TITLE: Kickoff meeting
+#+DATE: [2026-12-02 Wed]
+#+FILETAGS: :meeting:alpha:
+#+DESCRIPTION: SAMPLE. Agreed scope and cadence.
+#+OPTIONS: toc:nil num:nil
+#+DRAFT: nil
+
+* Attendees
+- Sample Person A, Sample Person B
+* Decisions
+- Weekly sync on Wednesdays.
+* Action items
+** TODO Book reference instrument                                      :alice:
+DEADLINE: <2026-12-20 Sun>

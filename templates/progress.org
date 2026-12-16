@@ -1,0 +1,20 @@
+#+TITLE: @TITLE@
+#+DATE: @DATE@
+#+FILETAGS: :progress:
+#+DESCRIPTION: One-sentence summary of this period
+#+OPTIONS: toc:t num:nil
+#+DRAFT: nil
+
+* Period
+From ... to ...
+* Summary
+-
+-
+-
+* Done
+-
+* Blockers
+-
+* Next steps
+-
+* Figures/Results

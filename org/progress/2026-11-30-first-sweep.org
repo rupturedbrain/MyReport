@@ -1,0 +1,17 @@
+#+TITLE: First calibration sweep
+#+DATE: [2026-11-30 Mon]
+#+FILETAGS: :alpha:experiment:
+#+DESCRIPTION: SAMPLE. First full temperature sweep finished; residual error 2.3%.
+#+OPTIONS: toc:t num:nil
+#+DRAFT: nil
+
+* Summary
+- Sweep from 10 to 40 degrees completed.
+- Residual error 2.3%, mostly drift above 30 degrees.
+- Next: add a temperature term.
+* Done
+Part of [[file:../projects/alpha.org][Project Alpha]].
+* Blockers
+Reference instrument booked out until January (keyword: oscilloscope).
+* Figures/Results
+[[file:../images/sample-chart.svg]]

@@ -1,0 +1,11 @@
+#+TITLE: Planning meeting
+#+DATE: [2026-12-09 Wed]
+#+FILETAGS: :meeting:beta:
+#+DESCRIPTION: SAMPLE. Planned the reporting tooling.
+#+OPTIONS: toc:nil num:nil
+#+DRAFT: nil
+
+* Discussion
+Decided on a static Org blog; see [[file:../projects/beta.org][Project Beta]].
+* Action items
+** DONE Draft the site structure                                         :bob:

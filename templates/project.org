@@ -1,0 +1,22 @@
+#+TITLE: @TITLE@
+#+DATE: @DATE@
+#+FILETAGS: :project:
+#+DESCRIPTION: One-sentence summary of the project
+#+OPTIONS: toc:t num:nil
+#+DRAFT: nil
+
+* Goal
+* Status
+:PROPERTIES:
+:STATUS:   planned
+:END:
+Status is one of: planned / active / paused / done.
+* Team
+-
+* Timeline
+| Milestone | Target date | State |
+|-----------+-------------+-------|
+|           |             |       |
+* Links to related progress/meetings
+-
+* Notes

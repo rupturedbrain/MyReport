@@ -1,0 +1,12 @@
+#+TITLE: Tooling setup
+#+DATE: [2026-12-09 Wed]
+#+FILETAGS: :beta:
+#+DESCRIPTION: SAMPLE. This blog was set up, with search and themes.
+#+OPTIONS: toc:nil num:nil
+#+DRAFT: nil
+
+* Summary
+- Blog generated from Org files.
+- Three themes and client-side search.
+* Next steps
+Write real reports. See [[file:../projects/beta.org][Project Beta]].

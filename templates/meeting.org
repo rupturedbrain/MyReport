@@ -1,0 +1,24 @@
+#+TITLE: @TITLE@
+#+DATE: @DATE@
+#+FILETAGS: :meeting:
+#+DESCRIPTION: One-sentence summary of the meeting
+#+OPTIONS: toc:t num:nil
+#+DRAFT: nil
+
+* Date
+@DATE@
+* Attendees
+-
+* Agenda
+1.
+* Progress since last time
+-
+* Discussion
+-
+* Decisions
+-
+* Action items
+** TODO Task description                                              :owner:
+DEADLINE: <2026-12-31 Thu>
+* Next meeting
+-

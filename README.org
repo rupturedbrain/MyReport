@@ -1,0 +1,78 @@
+#+TITLE: Org-mode Progress Blog
+#+OPTIONS: toc:2 num:nil
+
+A static blog for reporting progress in meetings. You write Org files in
+=org/=; =make build= turns them into HTML in =public/=; GitHub Actions publishes
+it to GitHub Pages on every push to =main=.
+
+* Quick start
+#+begin_src sh
+make build          # Emacs batch + ox-publish, then the search index
+make serve          # http://localhost:8000
+make check          # validate links, drafts, third-party requests
+make new SECTION=meetings TITLE="Weekly sync"   # new page from a template
+make clean          # remove public/ and caches
+#+end_src
+Requirements: Emacs (29+ in CI; see /Deviations/), Python 3, =make=. The first
+build needs network once to install =htmlize= from MELPA if it is missing.
+
+* Write a post
+1. =make new SECTION=progress TITLE="Calibration done"= creates
+   =org/progress/YYYY-MM-DD-calibration-done.org= (sections: =projects=,
+   =progress=, =meetings=; projects have no date prefix).
+2. Edit it. Every page starts with:
+   #+begin_example
+   #+TITLE: ...
+   #+DATE: [2026-12-16 Wed]
+   #+FILETAGS: :projectA:experiment:
+   #+DESCRIPTION: One-sentence summary (shown in lists and search)
+   #+OPTIONS: toc:t num:nil
+   #+DRAFT: nil
+   #+end_example
+3. =#+DRAFT: t= keeps a page out of the HTML, the section index and search.
+4. Link pages with Org links: =[[file:../projects/alpha.org][Alpha]]= (they
+   become =.html=). Images go in =org/images/= (or next to the page):
+   =[[file:../images/figure.svg]]=.
+5. Preview with =make build && make serve=, then =git commit= and =git push=
+   to =main=. The site is rebuilt and deployed automatically.
+
+The section index pages and the "Latest updates" list on Home are generated
+(into =.build/=, never into =org/=) - don't create =index.org= in a section.
+
+* Deploying to GitHub Pages
+1. Create the repo and push =main=.
+2. Settings -> Pages -> Source: *GitHub Actions* (or
+   =gh api -X POST repos/<user>/<repo>/pages -f build_type=workflow=).
+3. The site appears at =https://<user>.github.io/<repo>/=. All links are
+   relative, so sub-path hosting works.
+
+* How it works
+| Path                     | Role                                                        |
+|--------------------------+-------------------------------------------------------------|
+| =org/=                   | Source of truth                                             |
+| =build/publish.el=       | Stages =org/= (drops drafts, generates indexes), ox-publish |
+| =build/make_index.py=    | Writes =public/search-index.json=                           |
+| =build/check.py=         | Post-build validation (=make check=)                        |
+| =static/=                | CSS, JS, favicon (copied to =public/static/=)               |
+| =templates/=             | Skeletons used by =make new=                                |
+
+* Add a theme
+1. In =static/css/themes.css= add a block ~[data-theme="mytheme"] { ... }~ that
+   sets the same variables as the others (including the =--c-*= code colours).
+2. In =static/js/theme.js= add ="mytheme"= to =THEMES=, and to the allowed list
+   in the pre-paint script in =build/publish.el= (=my/head=).
+
+* Add a section
+1. Create =org/<name>/= with pages.
+2. Add =("<name>" . "Label")= to =my/sections= in =build/publish.el= (this adds
+   the nav item and generates its index).
+3. Add the name to =SECTIONS= in =build/make_index.py= and to =SECTIONS= in
+   =static/js/search.js= (filter chip).
+4. Optionally add a template and extend the =sed= in the Makefile's =new= target.
+
+* Deviations / notes
+- The dev machine had Emacs 27.1; current =htmlize= needs Emacs 28+, so locally
+  code blocks are exported *uncoloured*. CI uses Emacs 29.4 where =htmlize=
+  emits CSS classes that =static/css/org-code.css= maps to the theme colours.
+- Search uses its own small scorer (substring + typo tolerant), no vendored lib.
+- The sample pages (tagged "SAMPLE" in their description) can be deleted.

@@ -1,0 +1,15 @@
+#+TITLE: Temperature term added
+#+DATE: [2026-12-16 Wed]
+#+FILETAGS: :alpha:experiment:
+#+DESCRIPTION: SAMPLE. Adding a temperature term cut residual error to 1.4%.
+#+OPTIONS: toc:nil num:nil
+#+DRAFT: nil
+
+* Summary
+- Quadratic temperature correction implemented.
+- Error now 1.4%.
+* Results
+| Run | Error before | Error after |
+|-----+--------------+-------------|
+|   1 |         2.3% |        1.6% |
+|   2 |         2.2% |        1.4% |
