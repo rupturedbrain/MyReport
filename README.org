@@ -17,9 +17,11 @@ Requirements: Emacs (29+ in CI; see /Deviations/), Python 3, =make=. The first
 build needs network once to install =htmlize= from MELPA if it is missing.
 
 * Write a post
+
 1. =make new SECTION=progress TITLE="Calibration done"= creates
    =org/progress/YYYY-MM-DD-calibration-done.org= (sections: =projects=,
    =progress=, =meetings=; projects have no date prefix).
+
 2. Edit it. Every page starts with:
    #+begin_example
    #+TITLE: ...
@@ -29,10 +31,13 @@ build needs network once to install =htmlize= from MELPA if it is missing.
    #+OPTIONS: toc:t num:nil
    #+DRAFT: nil
    #+end_example
+
 3. =#+DRAFT: t= keeps a page out of the HTML, the section index and search.
+
 4. Link pages with Org links: =[[file:../projects/alpha.org][Alpha]]= (they
    become =.html=). Images go in =org/images/= (or next to the page):
    =[[file:../images/figure.svg]]=.
+
 5. Preview with =make build && make serve=, then =git commit= and =git push=
    to =main=. The site is rebuilt and deployed automatically.
 
@@ -47,14 +52,14 @@ The section index pages and the "Latest updates" list on Home are generated
    relative, so sub-path hosting works.
 
 * How it works
-| Path                     | Role                                                        |
-|--------------------------+-------------------------------------------------------------|
-| =org/=                   | Source of truth                                             |
-| =build/publish.el=       | Stages =org/= (drops drafts, generates indexes), ox-publish |
-| =build/make_index.py=    | Writes =public/search-index.json=                           |
-| =build/check.py=         | Post-build validation (=make check=)                        |
-| =static/=                | CSS, JS, favicon (copied to =public/static/=)               |
-| =templates/=             | Skeletons used by =make new=                                |
+| Path                | Role                                                      |
+|---------------------+-----------------------------------------------------------|
+| =org/=                | Source of truth                                           |
+| =build/publish.el=    | Stages =org/= (drops drafts, generates indexes), ox-publish |
+| =build/make_index.py= | Writes =public/search-index.json=                           |
+| =build/check.py=      | Post-build validation (=make check=)                        |
+| =static/=             | CSS, JS, favicon (copied to =public/static/=)               |
+| =templates/=          | Skeletons used by =make new=                                |
 
 * Add a theme
 1. In =static/css/themes.css= add a block ~[data-theme="mytheme"] { ... }~ that
