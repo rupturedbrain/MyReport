@@ -1,0 +1,245 @@
+#+TITLE: HSIC Linear idea
+#+DATE: <2026-12-18 Fri>
+#+FILETAGS: :beta:
+#+DESCRIPTION: DESCRIPTION: HSIC Linear layer architecture idea.
+#+OPTIONS: toc:nil num:nil
+#+DRAFT: nil
+
+
+
+* 1. The one-sentence version
+
+hsic-linear is an ordinary linear or convolutional layer whose weight vector has
+its *mean subtracted* before it is used. The neuron then measures the (signed)
+covariance between its input patch and its weights, which is the linear-kernel
+form of the HSIC statistic.
+
+\[ z=\langle w-\bar w\mathbf 1,\;x\rangle+b,\qquad \bar w=\frac1d\sum_{i=1}^{d}w_i \]
+
+* 2. Starting point: the standard neuron
+
+A neuron has \(d\) weights \(w\) and sees an input vector \(x\in\mathbb R^d\) (for a convolution, the flattened patch with \(d=c_{\text{in}}k^2\)):
+\[ z=\langle w,x\rangle+b=\sum_{i=1}^{d}w_ix_i+b . \]
+During training, the gradient of the loss with respect to \(w\) is the covariance between the input and the error signal \(\delta\):
+
+\[ \frac{\partial\mathcal L}{\partial w}=\mathbb E[\delta\,x] . \]
+
+This is the original reason for looking at HSIC: the weight update of an
+ordinary neuron is already a linear cross-covariance between input and error,
+and HSIC is its kernelised generalisation.
+
+* 3. HSIC in one paragraph
+HSIC measures statistical dependence between two variables \(X\) and \(Y\) through kernels:
+
+\[ \mathrm{HSIC}(X,Y)=\|C_{XY}\|_{HS}^2,\qquad \widehat{\mathrm{HSIC}}=\frac{1}{(n-1)^2}\operatorname{tr}(KHLH),\quad H=I-\tfrac1n\mathbf 1\mathbf 1^{\top} \]
+
+where \(K,L\) are kernel matrices and \(H\) centres them. It is zero when the
+variables are independent. With a *linear* kernel, \(C_{XY}\) is just the ordinary
+cross-covariance, and HSIC reduces to its squared norm.
+
+* 4. Pairing a patch with a weight vector
+
+** 4.1 The idea in plain words
+
+A neuron has d weights and looks at d input values. Put them side by side:
+position 1 has a pair (x1, w1), position 2 has a pair (x2, w2), and so on. That
+gives d pairs, like d data points with an x value and a w value each. The neuron
+then asks: do the input values and the weights rise and fall together across the
+positions? That is a covariance.
+
+** 4.2 A worked example (d = 3)
+
+#+BEGIN_EXAMPLE
+x = (2, 4, 6)        mean of x:  xbar = 4
+w = (3, 1, 2)        mean of w:  wbar = 2
+
+x - xbar = (-2, 0, 2)
+w - wbar = ( 1,-1, 0)      <- the "centred weights"
+
+covariance sum  =  (-2)(1) + (0)(-1) + (2)(0)  =  -2
+#+END_EXAMPLE
+Now take only the centred weights and an ordinary dot product with the raw x:
+#+BEGIN_EXAMPLE
+(w - wbar) . x  =  (1)(2) + (-1)(4) + (0)(6)  =  -2      same number
+#+END_EXAMPLE
+So there is no need to centre x. Centring the weights alone gives the covariance.
+
+** 4.3 Why that works (two steps)
+
+The claim:
+
+\[ \sum_i (x_i-\bar x)(w_i-\bar w)\;=\;\sum_i x_i(w_i-\bar w)\;=\;\langle w-\bar w\mathbf 1,\;x\rangle \]
+
+*Step A (first equality).* Split the first bracket and multiply out:
+
+\[ \sum_i (x_i-\bar x)(w_i-\bar w)=\sum_i x_i(w_i-\bar w)\;-\;\bar x\sum_i (w_i-\bar w) \]
+
+The last sum is zero, because distances from the mean always cancel:
+
+\[ \sum_i (w_i-\bar w)=\sum_i w_i-d\,\bar w=0 \]
+
+So the term with \(\bar x\) vanishes. In the example it is 4 * (1 - 1 + 0) = 0, and the other part is 2(1) + 4(-1) + 6(0) = -2.
+
+*Step B (second equality).* This is only notation. A dot product of a and x is the
+sum of a_i x_i. Take the vector a with entries \(w_i-\bar w\), written \(w-\bar w\mathbf 1\)
+where \(\mathbf 1\) is all ones. Then \(\langle a,x\rangle=\sum_i (w_i-\bar w)x_i\), the same sum.
+
+** 4.4 The three forms side by side
+
+| covariance sum, both centred: \(\sum_i (x_i-\bar x)(w_i-\bar w)\)
+
+| only weights centred: \(\sum_i x_i(w_i-\bar w)\)
+
+| dot product with centred weights: \(\langle w-\bar w\mathbf 1,\,x\rangle\)
+
+The last form is what the hsic-linear layer computes.
+
+** 4.5 Why it matters: brighten the patch
+Add 10 to every input value, so x = (12, 14, 16):
+#+BEGIN_EXAMPLE
+standard neuron:   w . x          = 36 + 14 + 32 = 82     (was 22)
+hsic-linear:       (w - wbar) . x = 12 - 14 + 0  = -2     (was -2)
+#+END_EXAMPLE
+The standard output follows the patch's overall level. The centred one does not.
+
+** 4.6 Where the word "HSIC" comes in
+
+The covariance between two variables is the simplest kernel dependence measure:
+HSIC with a linear kernel. This section only shows that the neuron's output
+equals that covariance. The computation is the centred dot product from 4.2.
+
+* 5. Why the signed statistic and not the squared one
+
+The literal linear-kernel HSIC is the *square* of the covariance:
+
+\[ \mathrm{HSIC}_{\text{lin}}\;\propto\;\operatorname{cov}(x,w)^2\ \ge 0 . \]
+
+- It is even in \(x\): replacing \(x\) by \(-x\) leaves it unchanged, so the neuron cannot tell a feature from its negative.
+- It is never negative, so it cannot act as a signed detector
+- Measured on the small CNN at 5% data: squared 12.8% accuracy against 52.8% for the signed version.
+- A "signed" kernel built from \(\mathrm{relu}(x)\,\mathrm{relu}(x')\) broke the symmetry but did not recover accuracy.
+
+The signed covariance keeps the HSIC picture (a covariance between patch and weights) and discards the squaring, which is what made the layer unusable.
+
+* 6. What the centring does
+
+Let \(\tilde w=w-\bar w\mathbf 1\), so that \(\langle\tilde w,\mathbf 1\rangle=0\). Then for any constant \(c\):
+
+\[ \langle\tilde w,\;x+c\mathbf 1\rangle=\langle\tilde w,x\rangle+c\langle\tilde w,\mathbf 1\rangle=\langle\tilde w,x\rangle . \]
+
+- *The neuron ignores the patch's mean level.* Brightness, contrast offset or any additive shift of a patch does not change \(z\). It responds only to structure inside the patch.
+- *Same function class, restricted.* The layer can still represent every zero-sum filter. What it loses is the ability to depend on the patch mean, which a standard neuron has to learn to suppress.
+- *Cost and parameters:* identical to the standard layer. In code the centring is a parametrisation of the weight (=w - w.mean()=), so no extra parameters.
+
+Measured consequence (small CNN, 5% data): adding +0.5 to every test pixel lowers hsic-linear accuracy by 0.7 points against 4.5 for the standard layer.
+
+* 7. In the networks
+| Flag                | Where the centring is applied                                                                                      |
+|---------------------+--------------------------------------------------------------------------------------------------------------------|
+| =--model hsic-linear= | convolutional layers (including the ViT stem and MLP convolution)                                                  |
+| =--center-patch=      | the ViT patch embedding                                                                                            |
+| =--center-linear=     | attention query/key/value and output projections, and the MLP linear layers; the classification head is left alone |
+
+For a linear layer with weight matrix \(W\in\mathbb R^{O\times d}\) (rows are neurons) each row is centred:
+\[ \tilde W=W-\operatorname{mean}_{\text{cols}}(W)\,\mathbf 1^{\top},\qquad z=\tilde Wx+b . \]
+The model has the same parameter count as the standard one (1,653,802 at dim 128, depth 4).
+
+One caution about pre-LayerNorm ViT blocks: the inputs to the attention and first MLP layer come out of a LayerNorm and are already close to zero-mean across features, so centring those rows may change little there. Which layers carry the gain has not been isolated (open item).
+
+* 8. What the evidence says
+
+- *Where it helps:* when data is scarce. CIFAR-10 at 5% labels with strong+ augmentation: about +2 to +3 over the standard layer, across three model sizes and two subsets. CIFAR-100 at 25% data: +1.7 from centring alone (62.99 vs 61.29) and +2.9 with the decorrelation penalty added (one seed).
+- *Where it does not:* full CIFAR-10. Four comparisons, all ties (e.g. 97.25 vs 97.23 at 21.9M with the heaviest augmentation).
+- *How it acts:* faster early learning (a +1 to +2 point lead in the first 50 epochs) that the standard layer closes over a long schedule on CIFAR-10.
+- *Is it new?* Weight standardisation (centre and divide by the standard deviation) matches it on the small CNN, so the active ingredient is centring, a known trick. The contribution is the HSIC derivation and the measurement of where it matters.
+- *What did not help on top of it:* RBF and learned kernels, positional kernels, lateral inhibition, and (inconsistently) a weight-decorrelation penalty.
+
+* 9. The weight decorrelation loss (optional extra)
+
+** 9.1 The idea in plain words
+
+A layer has many neurons, each with its own weight vector (one row of the weight
+matrix). If two rows are nearly the same, those two neurons compute almost the
+same thing, which wastes capacity. The penalty pushes the rows of each weight
+matrix to be uncorrelated with each other, so the neurons are encouraged to be
+statistically independent detectors. It acts on the *weights*, not on the
+activations, so it does not depend on the batch.
+
+This is the one place where the project breaks the "single cross-entropy loss"
+rule, so it is always reported as a separate variant.
+
+** 9.2 Definition
+
+For a weight matrix W with O rows (neurons) and d columns, let \(\rho_{oo'}\) be the Pearson correlation between row \(o\) and row \(o'\), computed over their d elements. The penalty for that layer is the mean squared correlation over all pairs of different rows:
+\[ P(W)=\frac{1}{O(O-1)}\sum_{o\ne o'}\rho_{oo'}^{2},\qquad \rho_{oo'}=\frac{\langle w_o-\bar w_o\mathbf 1,\;w_{o'}-\bar w_{o'}\mathbf 1\rangle}{\|w_o-\bar w_o\mathbf 1\|\,\|w_{o'}-\bar w_{o'}\mathbf 1\|} \]
+The training loss adds it, averaged over the L chosen layers and scaled by a weight \(\lambda\):
+\[ \mathcal L=\mathcal L_{\mathrm{CE}}+\lambda\,\frac1L\sum_{\ell=1}^{L}P(W_\ell) \]
+Link to hsic-linear: in an hsic-linear layer the rows are already centred, so \(\rho_{oo'}\) is just the cosine similarity between the centred rows. The penalty is the off-diagonal part of the normalised Gram matrix of the centred weights.
+
+** 9.3 A worked example (3 neurons, d = 4)
+#+BEGIN_EXAMPLE
+w1 = (1, 2, 3, 4)       centred: (-1.5, -0.5, 0.5, 1.5)
+w2 = (2, 4, 6, 8)       centred: (-3,   -1,   1,   3  )   (just 2 * w1)
+w3 = (1,-1, 1,-1)       centred: ( 1,   -1,   1,  -1  )
+
+rho(1,2) = 1.00         (same direction: redundant neurons)
+rho(1,3) = rho(2,3) = -0.447      squared = 0.20
+
+penalty = mean of squared correlations over the 3 pairs
+        = (1.00 + 0.20 + 0.20) / 3  =  0.467
+#+END_EXAMPLE
+If w2 were replaced by something unrelated to w1, rho(1,2) would be near 0 and the penalty would drop to about 0.13. Gradient descent on the penalty rotates the rows apart.
+
+** 9.4 Which layers, and the flags
+
+| Flag                  | Meaning                                                                                                                  |
+|-----------------------+--------------------------------------------------------------------------------------------------------------------------|
+| =--decor-w L=           | weight \(\lambda\); 0 (default) means no penalty, plain cross-entropy                                                    |
+| =--decor-kind cov=      | the squared correlation above (used in all reported runs)                                                                |
+| =--decor-kind hsic=     | CKA between random-Fourier-feature embeddings of the rows (nonlinear dependence); tried briefly, not part of the results |
+| =--decor-target weight= | penalise weight rows (default); =act= penalises MLP hidden activations (earlier tests, no effect)                          |
+| =--decor-layers=        | =all=, or a comma list of =stem,patch,attn,mlp,head=. The reported runs use =attn,mlp=                                         |
+
+With =attn,mlp= a block contributes four matrices: the query/key/value projection, the attention output projection, and the two MLP weights. The penalty is a mean over matrices, so choosing fewer layers raises the per-layer strength.
+
+** 9.5 Practical notes
+- *Scale of the penalty:* about 0.008 at initialisation and about 0.025 after training, so it is tiny next to a cross-entropy near 1. That is why \(\lambda\) has to be large (100 to 1000) to matter.
+- *A floor:* a matrix with more rows than columns (e.g. the 3d x d query/key/value projection) cannot have all rows uncorrelated, so its penalty cannot reach zero.
+- *Cost:* negligible, since it only needs the Gram matrix of each weight matrix.
+
+** 9.6 What the evidence says
+Best test accuracy in percent, one seed per cell. All penalty runs use =--decor-kind cov --decor-layers attn,mlp=.
+| Setting                          |   std | hsic-linear | + penalty | penalty gain |
+|----------------------------------+-------+-------------+-----------+--------------|
+| CIFAR-10, 5%, 1.65M              | 72.80 |       75.35 |     76.31 |        +0.96 |
+| CIFAR-10, 5%, 9.7M               | 74.72 |       76.45 |     77.41 |        +0.96 |
+| CIFAR-10, 5%, 9.7M, seed 1       |    -- |       77.09 |     77.52 |        +0.43 |
+| CIFAR-10, 5%, 9.7M, other subset | 74.06 |       77.04 |     77.16 |        +0.12 |
+| CIFAR-10, 5%, 21.9M              | 74.34 |       76.86 |     77.68 |        +0.82 |
+| CIFAR-10, full data, 9.7M        | 96.52 |       96.47 |     96.36 |        -0.11 |
+| CIFAR-100, 25%, 9.7M             | 61.29 |       62.99 |     64.19 |        +1.20 |
+Notes: \(\lambda=100\) in the CIFAR-10 rows and \(\lambda=1000\) in the CIFAR-100 row. CIFAR-10 runs: 5% data uses 1000 epochs, full data 300 epochs. CIFAR-100 runs: 600 epochs. Augmentation is strong+ throughout.
+
+Reading:
+- The penalty gain is positive in all five 5% CIFAR-10 comparisons (mean +0.7) and is zero at full CIFAR-10.
+- On CIFAR-100 at 25% it is +1.2, the largest so far, and the centring gain over std is +1.7 (62.99 vs 61.29).
+- The ordering std < hsic-linear < penalty holds at every checkpoint from epoch 300 to 600 on CIFAR-100, and the lead does not close as the learning rate anneals.
+- All cells are single seeds, so the penalty effect is still unconfirmed; a second CIFAR-100 seed is the next test.
+
+* 10. Minimal code
+#+BEGIN_SRC python
+import torch, torch.nn as nn, torch.nn.functional as F
+
+class HSICLinearConv2d(nn.Conv2d):
+    """z = <w - mean(w), x> + b : each filter has its mean subtracted over (in_channels, kh, kw)."""
+    def forward(self, x):
+        w = self.weight - self.weight.mean(dim=(1, 2, 3), keepdim=True)
+        return F.conv2d(x, w, self.bias, self.stride, self.padding, self.dilation, self.groups)
+
+class HSICLinear(nn.Linear):
+    """Linear layer with each row (neuron) centred over its inputs."""
+    def forward(self, x):
+        w = self.weight - self.weight.mean(dim=-1, keepdim=True)
+        return F.linear(x, w, self.bias)
+#+END_SRC
+The project's =CenteredConv2d= and =_Centre= parametrisation (in =crosscov_hsic_arch.py=) do the same thing; the simple-CNN version also rescales the output by \(\sqrt d/(d-1)\) to match the covariance normalisation.

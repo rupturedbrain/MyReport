@@ -1,0 +1,181 @@
+#+TITLE: HSIC Linear result
+#+DATE: <2026-12-18 Fri>
+#+FILETAGS: :HSIC:
+#+DESCRIPTION: HSIC Linear layer architecture result.
+#+OPTIONS: toc:nil num:nil
+#+DRAFT: nil
+
+* Summary
+
+- *Layer:* a standard convolution or linear layer whose filter has its mean
+  subtracted. It is the signed linear-kernel version of the HSIC statistic
+  between a patch and a filter. Same parameters, same cost, one cross-entropy
+  loss.
+
+- *Result:* on CIFAR-10 with 5% of the labels and strong augmentation, a ViT with
+  hsic-linear layers beats the standard ViT by *about +2 to +3 points*. This holds
+  across three model sizes (1.65M to 21.9M parameters) and two different 5%
+  subsets of the training set.
+
+- *Scope:* the benefit is a regularisation effect. It shrinks as data and
+  augmentation grow (about +0.3 at full data with strong augmentation, a tie
+  with stronger augmentation). The effect is also reproduced by weight
+  standardisation, so the active ingredient is centring.
+
+- *Status:* most cells are one or two seeds. Full-data CIFAR-10 is a tie at every
+  size tried (97.2% with a 21.9M model); CIFAR-100 at 25% data shows +1.7 from
+  centring alone (one seed).
+
+* 1. The layer
+
+For an output neuron with filter \(w\in\mathbb R^d\) (\(d=c_{\text{in}}k^2\)) acting on an input patch \(x\in\mathbb R^d\), the standard layer is
+\[ z=\langle w,x\rangle+b. \]
+
+Treat the \(d\) patch elements and the \(d\) filter elements as paired samples \((x_i,w_i)\). The (unnormalised) linear-kernel cross-covariance is
+\[ \sum_{i=1}^{d}(x_i-\bar x)(w_i-\bar w)=\langle w-\bar w\mathbf 1,\;x\rangle,\qquad \bar w=\tfrac1d\sum_i w_i . \]
+
+The hsic-linear layer uses exactly this signed statistic:
+\[ z=\langle \tilde w,\,x\rangle+b,\qquad \tilde w=w-\bar w\mathbf 1 . \]
+
+- *Invariance:* since \(\langle\tilde w,\mathbf 1\rangle=0\), adding a constant \(c\) to every input element does not change the output: \(\langle\tilde w,x+c\mathbf 1\rangle=\langle\tilde w,x\rangle\). The neuron ignores the patch brightness and responds only to structure.
+
+- *Cost and parameters:* the same as the standard layer (the centring is a reparametrisation of the weights).
+
+- *Why the signed form:* the literal HSIC with a linear kernel is the square of the covariance, \(\operatorname{cov}(x,w)^2\), which is non-negative and cannot tell a feature from its negative. Using the square collapsed accuracy on a small CNN (12.8% vs 52.8%); the signed version works.
+
+** Where it is applied
+
+| Flag                | Layers centred                                                                      |
+|---------------------+-------------------------------------------------------------------------------------|
+| =--model hsic-linear= | convolutional layers (including the ViT stem and MLP convolution)                   |
+| =--center-patch=      | the ViT patch embedding                                                             |
+| =--center-linear=     | attention query/key/value and output projections, MLP linear layers (head excluded) |
+
+* 2. Is it just weight standardisation?
+
+On a small CNN (3 seeds, best test accuracy, 5% data):
+
+| Setting             |  std | weight standardisation | hsic-linear |
+|---------------------+------+------------------------+-------------|
+| strong augmentation | 59.3 |                   60.7 |        60.7 |
+| 2% data             | 49.6 |                   52.2 |        52.1 |
+
+Weight standardisation (centre and divide by the standard deviation) matches hsic-linear. The effect therefore comes from the *centring*, a known trick, and the contribution here is the HSIC interpretation and a measurement of where it matters (low data), not a new mechanism.
+
+* 3. Main result: 5% labels, ViT
+CIFAR-10, 5% of the training set (2,500 images), strong+ augmentation (TrivialAugmentWide, RandomErasing, CutMix/MixUp with soft-label cross-entropy), 1000 epochs. hsic-linear means all linear and conv layers centred (=--model hsic-linear --center-linear=). Best test accuracy, in percent.
+
+| Model (parameters)                       |   std | hsic-linear |  gap |
+|------------------------------------------+-------+-------------+------|
+| 1.65M (dim 128, depth 4), seed 0         | 72.80 |       75.35 | +2.6 |
+| 1.65M, seed 1                            | 74.31 |       76.05 | +1.7 |
+| 9.73M (dim 256, depth 6), seed 0         | 74.72 |       76.45 | +1.7 |
+| 21.9M (dim 384, depth 6), seed 0         | 74.34 |       76.86 | +2.5 |
+| 9.73M, different 5% subset (data-seed 1) | 74.06 |       77.04 | +3.0 |
+
+- The gap lies between +1.7 and +3.0 in every comparison, so it does not depend on one model size or one subset.
+
+- Capacity helps hsic-linear up to about 10M parameters, then saturates at about 77% (the larger models begin to overfit: train 87% vs test 77%). Standard ViTs saturate earlier, at about 74.5%.
+
+* 4. Dependence on data and regularisation
+
+** 4.1 Augmentation (1.65M model, 5% data, 2 seeds each)
+
+| Augmentation       | std          | hsic-linear  |  gap |
+|--------------------+--------------+--------------+------|
+| basic (crop, flip) | 60.16, 61.27 | 66.20, 66.73 | +5.8 |
+| strong             | 70.19, 70.19 | 74.00, 74.18 | +3.9 |
+| strong+            | 72.80, 74.31 | 75.35, 76.05 | +2.1 |
+
+** 4.2 Amount of data (1.65M model, strong+, seed 0)
+
+|               Data |   std | hsic-linear |  gap |
+|--------------------+-------+-------------+------|
+|                 2% | 60.40 |       63.44 | +3.0 |
+| 5% (2 seeds, mean) | 73.56 |       75.70 | +2.1 |
+|                10% | 81.46 |       82.60 | +1.1 |
+|                20% | 85.08 |       86.58 | +1.5 |
+
+** 4.3 Full data (1.65M model, 300 epochs)
+
+| Augmentation            |   std | hsic-linear                              |
+|-------------------------+-------+------------------------------------------|
+| strong, mean of 5 seeds | 94.79 | 95.07 (+0.29, about 2.5 standard errors) |
+| strong+, seed 0         | 95.08 | 95.18                                    |
+
+*Reading:* the more regularised the setting, the smaller the benefit. Centring
+acts as a free regulariser that matters most when the model has too much freedom
+for the data, and it has nothing left to fix at full data with strong
+augmentation.
+
+** 4.4 Full data, larger models (CIFAR-10, seed 0)
+
+| Model, recipe               |   std | hsic-linear |
+|-----------------------------+-------+-------------|
+| 9.7M, strong+, 300 epochs   | 96.52 |       96.47 |
+| 21.9M, strong++, 600 epochs | 97.23 |       97.25 |
+
+Both are ties. Early in training hsic-linear leads by about +1 to +2 points, and
+the lead closes as the learning rate anneals. Capacity, schedule and
+augmentation account for the move from 95% to 97.2%, not the layer.
+
+** 4.5 CIFAR-100 (25% of the training set, 9.7M ViT, strong+, 600 epochs, seed 0)
+
+| Model                                                 | Best test accuracy |
+|-------------------------------------------------------+--------------------|
+| std                                                   |              61.29 |
+| hsic-linear                                           |              62.99 |
+| hsic-linear + weight decorrelation (\(\lambda=1000\)) |              64.19 |
+The order holds from epoch 300 to the end and the gap does not close as training finishes. This is the first full-schedule gap outside the 5% CIFAR-10 setting, consistent with CIFAR-100 at 25% (125 images per class) being data-limited. One seed.
+
+* 5. What drives the low-data gain
+
+- Centring the convolutions alone gives most of the CNN effect. Extending
+  centring to the ViT attention and MLP linear layers (=--center-linear=) adds a
+  further gain at 5% data with basic augmentation: +1.1 at 300 epochs (4 runs
+  each) and +1.1 at 1000 epochs (2 seeds each, non-overlapping ranges). At full
+  data it adds nothing (94.98 vs 95.07).
+
+- Consistent with the invariance in section 1: when a constant (+0.5) is added
+  to every test pixel, hsic-linear loses 0.7 points against 4.5 for the standard
+  layer, as the invariance predicts (small CNN, 5% data).
+
+* 6. Caveats
+
+- *Seeds:* most cells have one or two seeds. Seed noise is about 0.2 at full data and 0.6 to 0.9 at 5% data, so single gaps under about 1 point at 5% are not significant individually; the evidence is the consistent sign and size of the gap across all comparisons in sections 3 and 4.
+
+- *Data subsets:* all runs but one use the same fixed 5% subset; one confirmation on a second subset agrees (+3.0).
+
+- *Std baselines:* std at 9.7M has one seed per subset and std at 21.9M has one seed.
+
+- *Ceiling:* this recipe does not approach 98% test accuracy on CIFAR-10 (full-data runs plateau at about 95%). Published from-scratch results near 97 to 97.5% use much larger networks and heavy recipes, and a centred layer is unlikely to add more than a few tenths there.
+
+- *Optional extra, not established:* a weight-decorrelation penalty on attention and MLP layers added +0.1 to +1.0 on CIFAR-10 at 5% (five comparisons, mean +0.7), nothing at full CIFAR-10, and +1.2 on CIFAR-100 at 25%. It does not replicate cleanly across sweeps and is reported only as a possible small effect.
+
+* 7. Next steps
+
+- [X] Full data with a larger ViT: tie on CIFAR-10 (96.5 at 9.7M, 97.2 at 21.9M).
+- [ ] CIFAR-100: second seed at 25% data, then full data (std vs hsic-linear vs + penalty).
+- [ ] Std seed 1 at 9.7M and a second seed at 21.9M.
+- [ ] ResNet check at 5% data (builds with the same 2.80M parameters; one epoch trained so far).
+- [ ] More seeds at 2%, 10% and 20% data and a longer 2% schedule.
+
+* 8. Reproduction
+#+BEGIN_SRC bash
+# 5% data, strong+, 9.7M ViT
+python crosscov_hsic_arch.py --arch vit --workers 10 --clip-grad 1.0 --bn-recal --drop-path 0.1 --model std --aug strong+ --train-frac 0.05 --epochs 1000 --dim 256 --depth 6 --heads 8
+python crosscov_hsic_arch.py --arch vit --workers 10 --clip-grad 1.0 --bn-recal --drop-path 0.1 --model hsic-linear --center-linear --aug strong+ --train-frac 0.05 --epochs 1000 --dim 256 --depth 6 --heads 8
+
+# other subset: add  --data-seed 1      other seed: add  --seed 1
+# 1.65M model: drop --dim/--depth/--heads;   21.9M model: --dim 384 --depth 6 --heads 8
+
+# full data, strong, 1.65M model
+python crosscov_hsic_arch.py --arch vit --workers 10 --clip-grad 1.0 --bn-recal --drop-path 0.1 --model hsic-linear --aug strong --epochs 300
+
+# small-CNN controls (std, weight standardisation, hsic-linear)
+python simple_hsic_test.py --layers std,ws,hsic_lin --train-frac 0.05 --epochs 100 --seeds 3
+
+# summarise runs
+python summarize_runs.py --md
+#+END_SRC
+Checkpoint names do not include the seed, model size or data subset, so repeated runs overwrite =.pt= files; the logs in =runs/= are kept per run.
