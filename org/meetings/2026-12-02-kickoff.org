@@ -6,9 +6,11 @@
 #+DRAFT: nil
 
 * Attendees
-- Sample Person A, Sample Person B
+- I just modified this
+
 * Decisions
 - Weekly sync on Wednesdays.
+
 * Action items
 ** TODO Book reference instrument                                      :alice:
 DEADLINE: <2026-12-20 Sun>

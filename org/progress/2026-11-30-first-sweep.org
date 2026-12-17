@@ -9,9 +9,12 @@
 - Sweep from 10 to 40 degrees completed.
 - Residual error 2.3%, mostly drift above 30 degrees.
 - Next: add a temperature term.
+
 * Done
 Part of [[file:../projects/alpha.org][Project Alpha]].
+
 * Blockers
 Reference instrument booked out until January (keyword: oscilloscope).
+
 * Figures/Results
 [[file:../images/sample-chart.svg]]
